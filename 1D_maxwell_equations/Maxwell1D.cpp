@@ -7,7 +7,7 @@
 */
 
 //function to create grid for 1D equation 
-void Maxwell1D::create_grid(double T_total,int N_points, double x_start, double x_end, double *X, double *T, double c){
+void Maxwell1D::create_grid(double T_total,int N_points, double x_start, double x_end, double c ,double *X, double *T){
     // compute steps
     double dx = (x_end - x_start) / (N_points - 1);
 
@@ -18,14 +18,14 @@ void Maxwell1D::create_grid(double T_total,int N_points, double x_start, double 
     double dt = 0.99 * dx / c;
     int N_steps = std::ceil(T_total / dt);
 
-    for (int n=0; n<N_steps; n++){
-        T[n] = n*dt;
-    }
+    // for (int n=0; n<N_steps; n++){
+    //     T[n] = n*dt;
+    // }
 }
 
 
 // function to compute homogeneous solution of 1D wave equation
-void Maxwell1D::homogeneous_solution(double T_total,int N_points,double x_start, double x_end, double *X, double *T, double *E_past, double *E_present, double *E_future, double *H_past, double *H_present, double *H_future, double c, double eps_0, double mu_0){
+void Maxwell1D::homogeneous_solution(double T_total,int N_points,double x_start, double x_end, double *X, double *E_present, double *E_future, double *H_present, double *H_future, double c, double eps_0, double mu_0){
     double dx = (x_end - x_start) / (N_points - 1);
 
     double dt = 0.99 * dx / c; // CFL condition for stability
@@ -33,7 +33,7 @@ void Maxwell1D::homogeneous_solution(double T_total,int N_points,double x_start,
 
     // const values for Gaussian pulse
     const double m = (x_end - x_start) / 2;
-    const double sigma = 0.5; 
+    const double sigma = 0.05; 
 
     // compute coefficients for each field
     double coef_E = dt / (eps_0 * dx);
@@ -63,10 +63,8 @@ void Maxwell1D::homogeneous_solution(double T_total,int N_points,double x_start,
         E_future[N_points - 1] = 0.0; 
 
         for (int i=0; i < N_points - 1; i++){
-            E_past[i] = E_present[i];
             E_present[i] = E_future[i];
 
-            H_past[i] = H_present[i];
             H_present[i] = H_future[i];
         }
     }

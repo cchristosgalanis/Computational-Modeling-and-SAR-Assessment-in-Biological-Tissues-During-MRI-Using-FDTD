@@ -4,7 +4,8 @@
 #include <cmath>
 
 namespace Config{
-    const int N_points = 200;
+    const int N_points = 500;
+    const double T_total = 1.5e-9; // time of simulation 
     const double x_start = 0.0;
     const double x_end = 1.0;
     const double c = 3e8;
