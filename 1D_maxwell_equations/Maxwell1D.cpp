@@ -15,7 +15,7 @@ void Maxwell1D::conductivity_terms(int L_pml, int R_pml, int N_points, double x_
 
     // variables in this function
     double m = 3.0; // variable for polynomial approach
-    double d = 10.0; // variable for total lenght of PML in each sides
+    double d = L_pml; // variable for total lenght of PML in each sides
     double pi = std::acos(-1.0);
 
     int N_total = L_pml + R_pml + N_points;

@@ -18,8 +18,12 @@ namespace Config{
     const double BW = 2e9; // bandwidth
 
     // const values for PML 
-    const int L_pml = 10;
-    const int R_pml = 10;
+
+    /* 
+        or we can set depth of PML layers to 10
+    */
+    const int L_pml = 16;
+    const int R_pml = 16;
 }
 
 
