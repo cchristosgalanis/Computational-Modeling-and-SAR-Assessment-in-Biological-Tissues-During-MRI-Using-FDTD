@@ -7,7 +7,7 @@
 */
 
 // create function to compute conductivity terms
-void Maxwell1D::conductivity_terms(int L_pml, int R_pml, int N_points, double x_start, double x_end, double *cond_e, double *cond_m, double eps_0, double mu_0){
+void Maxwell1D::conductivity_terms(int L_pml, int R_pml, int N_points, int empty_space, double x_start, double x_end, double *cond_e, double *cond_m, double eps_0, double mu_0, double sigma_e, double eps_r){
     /*
         function to compute conductivity terms for PML fields 
 
@@ -18,22 +18,27 @@ void Maxwell1D::conductivity_terms(int L_pml, int R_pml, int N_points, double x_
     double d = L_pml; // variable for total lenght of PML in each sides
     double pi = std::acos(-1.0);
 
-    int N_total = L_pml + R_pml + N_points;
+    int N_total = L_pml + empty_space + N_points + empty_space + R_pml;
     double dx = (x_end - x_start) / (N_total - 1);
 
-    double sigma_max = (m+1) / (150 * pi * dx);
+    double sigma_max = (m+1) / (150 * pi * std::sqrt(eps_r) * dx);
 
     for (int i=0; i<N_total; i++){
         if (i<L_pml) {
-            cond_e[i] = sigma_max * std::pow((10-i)/d,m);
+            cond_e[i] = sigma_max * std::pow((L_pml-i)/d,m);
+            cond_m[i] = cond_e[i] * (mu_0 / eps_0);
         }
-        else if (i>N_points+10){
-            cond_e[i] = sigma_max * std::pow((i-(N_points+10))/d,m);
+        else if (i>=N_points+L_pml){
+            cond_e[i] = sigma_max * std::pow((i-(N_points+L_pml) + 1)/d,m);
+            cond_m[i] = cond_e[i] * (mu_0 / eps_0);
+        }
+        else if (i > (L_pml + empty_space) && i <= (L_pml + empty_space + N_points)){
+            cond_e[i] = sigma_e;
         }
         else {
             cond_e[i] = 0.0;
+            cond_m[i] = 0.0;
         }
-        cond_m[i] = cond_e[i] * (mu_0 / eps_0);
     }
 }
 

@@ -15,7 +15,7 @@ class Maxwell1D{
         void coef_values(int N_total, double *C_ea, double *C_eb, double *C_ha, double *Chb, double eps_0, double mu_0, double x_start, double x_end, double c, double *cond_e, double *cond_m);
 
         // function to compute σ_ε and σ_m
-        void conductivity_terms(int L_pml, int R_pml, int N_points, double x_start, double x_end, double *cond_e, double *cond_m, double eps_0, double mu_0);
+        void conductivity_terms(int L_pml, int R_pml, int N_points, int empty_space, double x_start, double x_end, double *cond_e, double *cond_m, double eps_0, double mu_0, double sigma_r, double eps_r);
 };
 
 #endif 
