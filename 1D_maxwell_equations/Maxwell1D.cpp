@@ -7,9 +7,10 @@
 */
 
 // create function to compute conductivity terms
-void Maxwell1D::conductivity_terms(int L_pml, int R_pml, int N_points, int empty_space, double x_start, double x_end, double *cond_e, double *cond_m, double eps_0, double mu_0, double sigma_e, double eps_r){
+void Maxwell1D::conductivity_terms(int L_pml, int R_pml, int N_points, int empty_space, double x_start, double x_end, double *cond_e, double *cond_m, double *eps_r_val, double eps_0, double mu_0, double sigma_e, double eps_r){
     /*
         function to compute conductivity terms for PML fields 
+        *eps_r -> array with dielectric values through field
 
     */
 
@@ -21,29 +22,39 @@ void Maxwell1D::conductivity_terms(int L_pml, int R_pml, int N_points, int empty
     int N_total = L_pml + empty_space + N_points + empty_space + R_pml;
     double dx = (x_end - x_start) / (N_total - 1);
 
-    double sigma_max = (m+1) / (150 * pi * std::sqrt(eps_r) * dx);
+    double sigma_max = (m+1) / (150 * pi * dx);
 
     for (int i=0; i<N_total; i++){
         if (i<L_pml) {
             cond_e[i] = sigma_max * std::pow((L_pml-i)/d,m);
             cond_m[i] = cond_e[i] * (mu_0 / eps_0);
+            eps_r_val[i] = 1.0;
         }
-        else if (i>=N_points+L_pml){
-            cond_e[i] = sigma_max * std::pow((i-(N_points+L_pml) + 1)/d,m);
-            cond_m[i] = cond_e[i] * (mu_0 / eps_0);
-        }
-        else if (i > (L_pml + empty_space) && i <= (L_pml + empty_space + N_points)){
-            cond_e[i] = sigma_e;
-        }
-        else {
+        else if (i < L_pml + empty_space){
             cond_e[i] = 0.0;
             cond_m[i] = 0.0;
+            eps_r_val[i] = 1.0;
+        }
+        else if (i < L_pml + empty_space + N_points){
+            cond_e[i] = sigma_e;
+            cond_m[i] = 0.0;
+            eps_r_val[i] = eps_r;
+        }
+        else if (i< N_total - R_pml){
+            cond_e[i] = 0.0;
+            cond_m[i] = 0.0;
+            eps_r_val[i] = 1.0;
+        }
+        else {
+            cond_e[i] = sigma_max * std::pow((i - (N_total - R_pml) + 1)/d,m);
+            cond_m[i] = cond_e[i] * (mu_0 / eps_0);
+            eps_r_val[i] = 1.0;
         }
     }
 }
 
 // create function for coef arrays
-void Maxwell1D::coef_values(int N_total, double *C_ea, double *C_eb, double *C_ha, double *C_hb, double eps_0, double mu_0, double x_start, double x_end, double c, double *cond_e, double *cond_m){
+void Maxwell1D::coef_values(int N_total, double *C_ea, double *C_eb, double *C_ha, double *C_hb, double eps_0, double mu_0, double x_start, double x_end, double c, double *cond_e, double *cond_m, double *eps_r_val){
     /* 
         Function to create coefficients for PML absorb approach
         N_total -> total size of grid points (PML + N_Points + PML)
@@ -61,8 +72,8 @@ void Maxwell1D::coef_values(int N_total, double *C_ea, double *C_eb, double *C_h
 
     for (int i=0; i<N_total; i++){
         // compute coefficients for Electric field
-        C_ea[i] = (2*eps_0 - cond_e[i]*dt) / (2*eps_0 + cond_e[i]*dt);
-        C_eb[i] = (2*dt) / ((2*eps_0 + cond_e[i]*dt)*dx);
+        C_ea[i] = (2*eps_0 * eps_r_val[i] - cond_e[i]*dt) / (2*eps_0 * eps_r_val[i] + cond_e[i]*dt);
+        C_eb[i] = (2*dt) / ((2*eps_0 * eps_r_val[i] + cond_e[i]*dt)*dx);
 
         // compute coefficients for magnetic field
         C_ha[i] = (2*mu_0 - cond_m[i]*dt) / (2*mu_0 + cond_m[i]*dt);
@@ -82,7 +93,7 @@ void Maxwell1D::create_grid(int N_total, double x_start, double x_end, double c 
 
 
 // function to compute homogeneous solution of 1D wave equation
-void Maxwell1D::homogeneous_solution(double T_total,int N_total,double x_start, double x_end, double *X, double *E_present, double *E_future, double *H_present, double *H_future, double c, double *C_ea, double *C_eb, double *C_ha, double *C_hb, double freq, double BW){
+void Maxwell1D::homogeneous_solution(double T_total,int N_total,double x_start, double x_end, double *X, double *E_present, double *E_future, double *H_present, double *H_future, double c, double *C_ea, double *C_eb, double *C_ha, double *C_hb, double freq, double BW, double *cond_e, double *SAR, double rho){
     /* 
         main function to compute each field with Yee cell approach and FDTD method. 
 
@@ -110,7 +121,7 @@ void Maxwell1D::homogeneous_solution(double T_total,int N_total,double x_start, 
     double t_0 = 3 / BW;
 
     // parameters for RF source pulse
-    double H_0 = 1.0; // magnitude of pulse
+    double H_0 = 15.92; // magnitude of pulse
     double H_source = 0.0; 
 
     double dt = 0.99 * dx / c; // CFL condition for stability
@@ -124,6 +135,8 @@ void Maxwell1D::homogeneous_solution(double T_total,int N_total,double x_start, 
     for (int i=0; i < N_total; i++){
         E_present[i] = 0.0; // initial state of electric field 
         H_present[i] = 0.0; // initial condition for H field
+        // initialize SAR vector
+        SAR[i] = 0.0;
     }
 
     // Dirichlet boundary conditions for E field
@@ -146,7 +159,8 @@ void Maxwell1D::homogeneous_solution(double T_total,int N_total,double x_start, 
             H_source = H_0 * (std::sin(pi * BW * (t - t_0)) / (pi * BW * (t - t_0))) * std::sin(2*pi * freq * t);
         }
 
-        H_future[N_total/2] += H_source;
+        // set source in the left empty space
+        H_future[24] += H_source;
 
         for (int i=1; i<N_total-1; i++){
             E_future[i] = C_ea[i] * E_present[i] - C_eb[i] * (H_future[i] - H_future[i-1]);
@@ -157,9 +171,15 @@ void Maxwell1D::homogeneous_solution(double T_total,int N_total,double x_start, 
 
         for (int i=0; i < N_total; i++){
             E_present[i] = E_future[i];
-
             H_present[i] = H_future[i];
+
+            SAR[i] += E_future[i] * E_future[i] * dt;
         }
+    }
+
+    // compute average SAR
+    for (int i=0; i<N_total; i++){
+        SAR[i] = (cond_e[i] / (rho * T_total)) * SAR[i];
     }
 }
 
