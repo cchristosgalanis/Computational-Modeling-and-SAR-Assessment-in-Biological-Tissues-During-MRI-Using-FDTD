@@ -53,23 +53,29 @@ int main(){
         }
     }
 
-    // block of code to produce .csv file
-    double dx = (Config::x_end - Config::x_start) / (Config::N_points - 1);
-    // create output file 
-    std::ofstream out_file("FDTD_Empty_Space_1D.csv");
-    out_file << "x,E,H,SAR\n";
-
-    for (int i = 0; i < N_total; i++) {
-        double x_coord = Config::x_start + i * dx;
-        out_file << x_coord << ","
-                 << E_future[i] << "," 
-                 << H_future[i] << ","
-                 << SAR[i] << "\n";    
+    for (int i=0; i<N_total; i++){
+        if (SAR[i] != 0.0){
+            std::cout << "SAR: " << SAR[i] << std::endl;
+        }
     }
-    
-    out_file.close();
 
-    std::cout << "\nFinal FDTD snapshot successfully exported to 'FDTD_Const_Er_1D.csv'\n";
+    // // block of code to produce .csv file
+    // double dx = (Config::x_end - Config::x_start) / (Config::N_points - 1);
+    // // create output file 
+    // std::ofstream out_file("FDTD_Empty_Space_1D.csv");
+    // out_file << "x,E,H,SAR\n";
+
+    // for (int i = 0; i < N_total; i++) {
+    //     double x_coord = Config::x_start + i * dx;
+    //     out_file << x_coord << ","
+    //              << E_future[i] << "," 
+    //              << H_future[i] << ","
+    //              << SAR[i] << "\n";    
+    // }
+    
+    // out_file.close();
+
+    // std::cout << "\nFinal FDTD snapshot successfully exported to 'FDTD_Const_Er_1D.csv'\n";
 
     return 0;
 }
