@@ -7,54 +7,120 @@
 */
 
 // create function to compute conductivity terms
-void Maxwell1D::conductivity_terms(int L_pml, int R_pml, int N_points, int empty_space, double x_start, double x_end, double *cond_e, double *cond_m, double *eps_r_val, double eps_0, double mu_0, double sigma_e, double eps_r){
+void Maxwell1D::conductivity_terms(double *cond_e, double *cond_m,double *eps_r, double *rho){
     /*
-        function to compute conductivity terms for PML fields 
-        *eps_r -> array with dielectric values through field
-
+        function to compute conductivity terms for domain
     */
 
-    // variables in this function 
-    double m = 3.0; // variable for polynomial approach (m=3 or m=4)
-    double d = L_pml; // variable for total lenght of PML in each sides
     double pi = std::acos(-1.0);
 
-    int N_total = L_pml + empty_space + N_points + empty_space + R_pml;
-    double dx = (x_end - x_start) / (N_total - 1);
+    // compute main domain's points
+    int N_points = 2*Config::L_skin + 2*Config::L_fat + Config::muscle;
 
+    int m = 3; // 
+    int N_total = Config::L_pml + Config::empty_space + N_points + Config::empty_space + Config::R_pml;
+    double dx = (Config::x_end - Config::x_start) / (N_total - 1);
     double sigma_max = (m+1) / (150 * pi * dx);
 
+    // idx for dilectric interface boundaries
+    int idx_air_L   = Config::L_pml + Config::empty_space;
+    int idx_skin_L  = idx_air_L + Config::L_skin;
+    int idx_fat_L   = idx_skin_L + Config::L_fat;
+    int idx_muscle  = idx_fat_L + Config::N_points - (Config::L_skin + Config::R_skin + Config::L_fat + Config::R_fat);
+    int idx_fat_R   = idx_muscle + Config::R_fat;
+    int idx_skin_R  = idx_fat_R + Config::R_skin; 
+    int idx_air_R   = idx_skin_R + Config::empty_space;
+
     for (int i=0; i<N_total; i++){
-        if (i<L_pml) {
-            cond_e[i] = sigma_max * std::pow((L_pml-i)/d,m);
-            cond_m[i] = cond_e[i] * (mu_0 / eps_0);
-            eps_r_val[i] = 1.0;
+        // left PML
+        if (i<Config::L_pml){
+            cond_e[i] = sigma_max * std::pow((double)(Config::L_pml-i)/(double)Config::L_pml, m);
+            cond_m[i] = cond_e[i] * (Config::mu_0 / Config::eps_0);
+            eps_r[i] = 1.0;
         }
-        else if (i < L_pml + empty_space){
+        // empty space
+        else if (i<Config::L_pml + Config::empty_space){
             cond_e[i] = 0.0;
             cond_m[i] = 0.0;
-            eps_r_val[i] = 1.0;
+            eps_r[i] = 1.0;
         }
-        else if (i < L_pml + empty_space + N_points){
-            cond_e[i] = sigma_e;
+        // left skin
+        else if (i<Config::L_pml + Config::empty_space + Config::L_skin){
+            cond_e[i] = Config::sigma_skin;
             cond_m[i] = 0.0;
-            eps_r_val[i] = eps_r;
+            eps_r[i] = Config::eps_r_skin;
+            rho[i] = Config::rho_skin;
         }
-        else if (i< N_total - R_pml){
+        // left fat
+        else if (i<Config::L_pml + Config::empty_space + Config::L_skin + Config::L_fat){
+            cond_e[i] = Config::sigma_fat;
+            cond_m[i] = 0.0;
+            eps_r[i] = Config::eps_r_fat;
+            rho[i] = Config::rho_fat;
+        }
+        // muscle
+        else if (i<Config::L_pml + Config::empty_space + Config::L_skin + Config::L_fat + Config::muscle){
+            cond_e[i] = Config::sigma_muscle;
+            cond_m[i] = 0.0;
+            eps_r[i] = Config::eps_r_muscle;
+            rho[i] = Config::rho_muscle;
+        }
+        // right fat
+        else if (i < Config::L_pml + Config::empty_space + Config::L_skin + Config::L_fat + Config::muscle + Config::R_fat){
+            cond_e[i] = Config::sigma_fat;
+            cond_m[i] = 0.0;
+            eps_r[i] = Config::eps_r_fat;
+            rho[i] = Config::rho_fat;
+        }
+        //right skin
+        else if (i < Config::L_pml + Config::empty_space + Config::L_skin + Config::L_fat + Config::muscle + Config::R_fat + Config::R_skin){
+            cond_e[i] = Config::sigma_skin;
+            cond_m[i] = 0.0;
+            eps_r[i] = Config::eps_r_skin;
+            rho[i] = Config::rho_skin;
+        }
+        // empty space
+        else if (i<N_total - Config::R_pml){
             cond_e[i] = 0.0;
             cond_m[i] = 0.0;
-            eps_r_val[i] = 1.0;
+            eps_r[i] = 1.0;
         }
+        // right PML
         else {
-            cond_e[i] = sigma_max * std::pow((i - (N_total - R_pml) + 1)/d,m);
-            cond_m[i] = cond_e[i] * (mu_0 / eps_0);
-            eps_r_val[i] = 1.0;
+            cond_e[i] = sigma_max * std::pow((double)(i-(N_total-Config::R_pml)+1)/(double)Config::R_pml, m);
+            cond_m[i] = cond_e[i] * (Config::mu_0 / Config::eps_0);
+            eps_r[i] = 1.0;
         }
     }
+
+    // dielectric boundaries
+    // empty space -> skin
+    eps_r[idx_air_L] = (1.0 + Config::eps_r_skin) / 2.0;
+    cond_e[idx_air_L] = (0.0 + Config::sigma_skin) / 2.0;
+
+    // skin -> fat
+    eps_r[idx_skin_L] = (Config::eps_r_skin + Config::eps_r_fat) / 2.0;
+    cond_e[idx_skin_L] = (Config::sigma_skin + Config::sigma_fat) / 2.0;
+
+    // fat -> muscle
+    eps_r[idx_fat_L] = (Config::eps_r_fat + Config::eps_r_muscle) / 2.0;
+    cond_e[idx_fat_L] = (Config::sigma_fat + Config::sigma_muscle) / 2.0;
+
+    // muscle -> fat
+    eps_r[idx_muscle] = (Config::eps_r_muscle + Config::eps_r_fat) / 2.0;
+    cond_e[idx_muscle] = (Config::sigma_muscle + Config::sigma_fat) / 2.0;
+
+    // fat -> skin
+    eps_r[idx_fat_R] = (Config::eps_r_fat + Config::eps_r_skin) / 2.0;
+    cond_e[idx_fat_R] = (Config::sigma_fat + Config::sigma_skin) / 2.0;
+
+    // skin -> empt space
+    eps_r[idx_skin_R] = (Config::eps_r_skin + 1.0) / 2.0;
+    cond_e[idx_skin_R] = (Config::sigma_skin + 0.0) / 2.0;
 }
 
 // create function for coef arrays
-void Maxwell1D::coef_values(int N_total, double *C_ea, double *C_eb, double *C_ha, double *C_hb, double eps_0, double mu_0, double x_start, double x_end, double c, double *cond_e, double *cond_m, double *eps_r_val){
+void Maxwell1D::coef_values(int N_total, double *C_ea, double *C_eb, double *C_ha, double *C_hb, double eps_0, double mu_0, double x_start, double x_end, double c, double *cond_e, double *cond_m, double *eps_r){
     /* 
         Function to create coefficients for PML absorb approach
         N_total -> total size of grid points (PML + N_Points + PML)
@@ -72,8 +138,8 @@ void Maxwell1D::coef_values(int N_total, double *C_ea, double *C_eb, double *C_h
 
     for (int i=0; i<N_total; i++){
         // compute coefficients for Electric field
-        C_ea[i] = (2*eps_0 * eps_r_val[i] - cond_e[i]*dt) / (2*eps_0 * eps_r_val[i] + cond_e[i]*dt);
-        C_eb[i] = (2*dt) / ((2*eps_0 * eps_r_val[i] + cond_e[i]*dt)*dx);
+        C_ea[i] = (2*eps_0 * eps_r[i] - cond_e[i]*dt) / (2*eps_0 * eps_r[i] + cond_e[i]*dt);
+        C_eb[i] = (2*dt) / ((2*eps_0 * eps_r[i] + cond_e[i]*dt)*dx);
 
         // compute coefficients for magnetic field
         C_ha[i] = (2*mu_0 - cond_m[i]*dt) / (2*mu_0 + cond_m[i]*dt);
@@ -81,19 +147,9 @@ void Maxwell1D::coef_values(int N_total, double *C_ea, double *C_eb, double *C_h
     }
 }
 
-//function to create grid for 1D equation 
-void Maxwell1D::create_grid(int N_total, double x_start, double x_end, double c ,double *X){
-    // compute steps
-    double dx = (x_end - x_start) / (N_total - 1);
-
-    for (int i=0; i<N_total; i++){
-        X[i] = i * dx;
-    }
-}
-
 
 // function to compute homogeneous solution of 1D wave equation
-void Maxwell1D::homogeneous_solution(double T_total,int N_total,double x_start, double x_end, double *X, double *E_present, double *E_future, double *H_present, double *H_future, double c, double *C_ea, double *C_eb, double *C_ha, double *C_hb, double freq, double BW, double *cond_e, double *SAR, double rho){
+void Maxwell1D::FDTD_solver(double T_total,int N_total,double x_start, double x_end, double *X, double *E_present, double *E_future, double *H_present, double *H_future, double c, double *C_ea, double *C_eb, double *C_ha, double *C_hb, double freq, double BW, double *cond_e, double *SAR, double *rho){
     /* 
         main function to compute each field with Yee cell approach and FDTD method. 
 
@@ -179,7 +235,7 @@ void Maxwell1D::homogeneous_solution(double T_total,int N_total,double x_start, 
 
     // compute average SAR
     for (int i=0; i<N_total; i++){
-        SAR[i] = (cond_e[i] / (rho * T_total)) * SAR[i];
+        SAR[i] = (cond_e[i] / (rho[i] * T_total)) * SAR[i];
     }
 }
 

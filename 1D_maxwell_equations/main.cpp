@@ -30,22 +30,21 @@ int main(){
     std::vector<double> eps_r(N_total, 0.0);
     // vector for SAR 
     std::vector<double> SAR(N_total, 0.0);
+    // vector for rho (mass density) values
+    std::vector<double> rho(N_total, 0.0);
 
     // vectors for conductivity terms
     std::vector<double> cond_e(N_total, 0.0);
     std::vector<double> cond_m(N_total, 0.0);
 
     // creating conductivity terms for PML boundaries
-    solver.conductivity_terms(Config::L_pml, Config::R_pml, Config::N_points, Config::empty_space,Config::x_start, Config::x_end, cond_e.data(), cond_m.data(), eps_r.data(), Config::eps_0, Config::mu_0, Config::sigma_e, Config::eps_r);
+    solver.conductivity_terms(cond_e.data(), cond_m.data(), eps_r.data(), rho.data());
 
     // compute coef terms 
     solver.coef_values(N_total, C_ea.data(), C_eb.data(), C_ha.data(), C_hb.data(), Config::eps_0, Config::mu_0, Config::x_start, Config::x_end, Config::c, cond_e.data(), cond_m.data(), eps_r.data());
 
-    // creating grid for FDTD
-    solver.create_grid(N_total, Config::x_start, Config::x_end, Config::c,X.data());
-
     // call FDTD approach 
-    solver.homogeneous_solution(Config::T_total, N_total, Config::x_start, Config::x_end, X.data(), E_present.data(), E_future.data(), H_present.data(), H_future.data(), Config::c, C_ea.data(), C_eb.data(), C_ha.data(), C_hb.data(), Config::freq, Config::BW, cond_e.data(), SAR.data(), Config::rho);
+    solver.FDTD_solver(Config::T_total, N_total, Config::x_start, Config::x_end, X.data(), E_present.data(), E_future.data(), H_present.data(), H_future.data(), Config::c, C_ea.data(), C_eb.data(), C_ha.data(), C_hb.data(), Config::freq, Config::BW, cond_e.data(), SAR.data(), rho.data());
     
     for (int i = 0; i < N_total; i++) {
         if (i < tissue_start || i >= tissue_end) {
@@ -56,7 +55,7 @@ int main(){
     // block of code to produce .csv file
     double dx = (Config::x_end - Config::x_start) / (Config::N_points - 1);
     // create output file 
-    std::ofstream out_file("FDTD_Empty_Space_1D_3.csv");
+    std::ofstream out_file("FDTD_unhomogeneous_phantom_1D.csv");
     out_file << "x,E,H,SAR\n";
 
     for (int i = 0; i < N_total; i++) {
@@ -68,8 +67,6 @@ int main(){
     }
     
     out_file.close();
-
-    std::cout << "\nFinal FDTD snapshot successfully exported to 'FDTD_Empty_Space_1D_max.csv'\n";
 
     return 0;
 }
