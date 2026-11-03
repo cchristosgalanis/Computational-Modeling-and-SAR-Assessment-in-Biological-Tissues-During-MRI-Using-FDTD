@@ -1,8 +1,6 @@
 #ifndef MAXWELL1D_HPP
 #define MAXWELL1D_HPP
 
-#include "Config.hpp"
-
 class Maxwell1D{
     public:
         // function for FDTD approach
