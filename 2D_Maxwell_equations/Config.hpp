@@ -14,7 +14,7 @@ namespace Config{
     const double y_end = 1.0;
     
     // const variables for problem
-    const double c = 3e8;
+    const double c = 2.998e8;
     const double pi = std::acos(-1.0);
     const double mu_0 = 4.0 * pi * 1e-7;
     const double eps_0 = 8.854e-12;

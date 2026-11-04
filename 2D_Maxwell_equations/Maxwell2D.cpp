@@ -87,7 +87,7 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
                 }
 
                 /* 
-                    circles for each domain
+                    circles for each
                 */
 
                 // muscle circle
@@ -122,3 +122,52 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
         }
     }
 }
+
+
+// function to compute coef values for Electric field from Berenger approach (Ez = Ezx + Ezy)
+void Maxwell2D::coef_val_electric(int Nx_points, int Ny_points, double *sigma_ex, double *sigma_ey, double *eps_r, double *C_ezx1, double *C_ezx2,
+    double *C_ezy1, double *C_ezy2){
+
+        // compute dx, dy and dt by CFL approach
+        double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
+        double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
+        double dt = 0.99 / (Config::c * std::sqrt(std::pow(1.0/dx,2) + std::pow(1.0/dy,2)));
+    
+        for (int i=0; i<Nx_points; i++){
+            for (int j=0; j<Ny_points; j++){
+                int idx = i * Nx_points + j;
+
+                // coef values for Ezx field
+                C_ezx1[idx] = (2.0*Config::eps_0*eps_r[idx] - sigma_ex[idx]*dt) / (2.0*Config::eps_0*eps_r[idx] + sigma_ex[idx]*dt);
+                C_ezx2[idx] = (2.0*dt) / ((2.0*Config::eps_0*eps_r[idx]+sigma_ex[idx]*dt)*dx);
+
+                // coef values for Ezy field
+                C_ezy1[idx] = (2.0*Config::eps_0*eps_r[idx] - sigma_ey[idx]*dt) / (2.0*Config::eps_0*eps_r[idx] + sigma_ey[idx]*dt);
+                C_ezy2[idx] = (2.0*dt) / ((2.0*Config::eps_0*eps_r[idx] + sigma_ey[idx]*dt)*dy);
+            }
+        }
+}
+
+
+// function to compute coef values for magnetic field (Hx | Hy)
+void Maxwell2D::coef_val_magnetic(int Nx_points, int Ny_points, double *sigma_mx, double *sigma_my, double *C_hx1, double *C_hx2,
+    double *C_hy1, double *C_hy2){
+        // compute dx, dy and dt
+        double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
+        double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
+        double dt = 0.99 / (Config::c * std::sqrt(std::pow(1.0/dx,2) + std::pow(1.0/dy,2)));
+
+        for (int i=0; i<Nx_points; i++){
+            for (int j=0; j<Ny_points; j++){
+                int idx = i * Ny_points + j;
+
+                // coef variables for X-axe
+                C_hx1[idx] = (2.0*Config::mu_0 - sigma_my[idx]*dt) / (2.0*Config::mu_0 + sigma_my[idx]*dt);
+                C_hx2[idx] = (2.0 * dt) / ((2.0*Config::mu_0 + sigma_my[idx]*dt)*dy);
+
+                // coef variables for Y-axe
+                C_hy1[idx] = (2.0*Config::mu_0 - sigma_mx[idx]*dt) / (2.0*Config::mu_0 + sigma_mx[idx]*dt);
+                C_hy2[idx] = (2.0*dt) / ((2.0*Config::mu_0 + sigma_mx[idx]*dt)*dx);
+            }
+        }
+    }
