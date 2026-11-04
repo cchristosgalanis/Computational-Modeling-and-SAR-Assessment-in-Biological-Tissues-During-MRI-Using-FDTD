@@ -52,5 +52,17 @@ namespace Config{
    const double rho_skin = 1109.0;
    const double rho_fat = 911.0;
    const double rho_muscle = 1040.0;
+
+
+   // struct for rungs Source 
+   struct Rung{
+        int i; // x-idx 
+        int j; // y-idx
+        double phase; // phase
+   };
+
+   // paremeters for Birdcage coil
+   int rungs = 32;
+   double R_coil = 0.20;
 }
 #endif

@@ -1,6 +1,7 @@
 #include"Config.hpp"
 #include"Maxwell2D.hpp"
 #include<cmath>
+#include<vector>
 
 /*
     functions implementations for 2D solver 
@@ -9,6 +10,37 @@
 // L2 norm function's implementaion
 double Maxwell2D::L2n_norm(double x, double y, double x_center, double y_center){
     return std::sqrt(std::pow((x-x_center),2) + std::pow(y-y_center,2)); // d = sqrt((x-x_c)^2 + (y-y_c)^2)
+}
+
+// function to create coil for source term
+void Maxwell2D::source_rungs(int Nx_points, int Ny_points, std::vector<Config::Rung> &coil){
+    // compute dx and dy
+    double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
+    double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
+
+    // center for domain
+    double x_center = (Nx_points * dx) / 2.0;
+    double y_center = (Ny_points * dy) / 2.0;
+
+    // compute coordinates and phase
+    for (int i=0; i<Config::rungs; i++){
+        double phi = i * (2*Config::pi / Config::rungs); // compute phase
+
+        // compute coordinates
+        double x = x_center + Config::R_coil * std::cos(phi);
+        double y = y_center + Config::R_coil * std::sin(phi);
+
+        // tranform real coordinates to grids indexes
+        int i_rung = std::round(x/dx);
+        int j_rung = std::round(y/dy);
+
+        Config::Rung rung;
+        rung.i = i_rung;
+        rung.j = j_rung;
+        rung.phase = phi;
+
+        coil.push_back(rung);
+    }
 }
 
 // function to create grid
@@ -170,4 +202,55 @@ void Maxwell2D::coef_val_magnetic(int Nx_points, int Ny_points, double *sigma_mx
                 C_hy2[idx] = (2.0*dt) / ((2.0*Config::mu_0 + sigma_mx[idx]*dt)*dx);
             }
         }
+}
+
+
+// FDTD solver
+void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, const double *C_ezx2, const double *C_ezy1, const double *C_ezy2,
+            const double *C_hx1, const double *C_hx2, const double *C_hy1, const double *C_hy2, const std::vector<Config::Rung> &coil, 
+            double *Hx_present, double *Hx_future, double *Hy_present, double *Hy_future, double *Ezx_present, double *Ezx_future, double *Ezy_present,
+            double *Ezy_future, double *Ez_present, double *Ez_future){
+    
+    // compute dx and dy and dt
+    double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
+    double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
+    double dt = 0.99 / (Config::c * std::sqrt(std::pow(1.0/dx,2) + std::pow(1.0/dy,2)));
+
+    // N_steps for FDTD
+    int N_steps = std::ceil(Config::T_total / dt);
+
+    for (int n=0; n<N_steps; n++){
+        // compute real time value
+        double t = n * dt;
+        // magnetic field
+        for (int i=0; i<Nx_points; i++){
+            for (int j=0; j<Ny_points; j++){
+                int idx = i * Ny_points + j;
+
+                // X-axe -> Hx
+                Hx_future[idx] = C_hx1[idx] * Hx_present[idx] - C_hx2[idx] * (Ez_present[idx+1] - Ez_future[idx]);
+                // Y-axe -> Hy
+                Hy_future[idx] = C_hy1[idx] * Hy_present[idx] + C_hy2[idx] * (Ez_future[idx + Ny_points] - Ez_future[idx]);
+            }
+        }
+
+        // electric field
+        for (int i=0; i<Nx_points; i++){
+            for (int j=0; j<Ny_points; j++){
+                int idx = i * Ny_points + j;
+
+                // Ezx field
+                Ezx_future[idx] = C_ezx1[idx] * Ezx_present[idx] + C_ezx2[idx] * (Hy_future[idx] - Hy_future[idx-Ny_points]);
+                // Ezy field
+                Ezy_future[idx] = C_ezy1[idx] * Ezx_present[idx] - C_ezy2[idx] * (Hx_future[idx] - Hx_future[idx-1]);
+
+                // Ez = Ezx + Ezy
+                Ez_future[idx] = Ezx_future[idx] + Ezy_future[idx];
+            }
+        }
     }
+
+
+
+    
+}
