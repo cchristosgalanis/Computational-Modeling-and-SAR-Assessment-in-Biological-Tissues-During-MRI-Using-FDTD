@@ -5,8 +5,8 @@
 
 namespace Config{
     const int N_points = 1500;
-    const int Nx_points = 100;
-    const int Ny_points = 100;
+    const int Nx_points = 1000;
+    const int Ny_points = 1000;
     const double T_total = 4.0e-6; // time of simulation 
     const double x_start = 0.0;
     const double x_end = 0.8;
@@ -38,7 +38,7 @@ namespace Config{
     // const values for each radius | R_muscle < R_fat < R_skin
     const double R_muscle = 0.15;
     const double R_fat = 0.19; // assume that typical fat is 3cm
-    const double R_skin = 0.192; // assume that typical skin is 1cm
+    const double R_skin = 0.195; // assume that typical skin is 1cm
 
    // parameters for 1.5 Tesla simulation to 63.87 MHz Larmor frequency
    // dielectric const values

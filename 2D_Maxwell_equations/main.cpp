@@ -5,8 +5,12 @@
 #include<vector>
 #include<fstream>
 #include<algorithm>
+#include<omp.h>
 
 int main(){
+    // using all CPU cores
+    omp_set_num_threads(8);
+
     int N_total = Config::Nx_points * Config::Ny_points;
 
     // vectors for grid 

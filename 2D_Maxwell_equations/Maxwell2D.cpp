@@ -60,12 +60,16 @@ void Maxwell2D::compute_source(int Nx_points, int Ny_points, double *Ez_future, 
 
         double E_0 = Config::E_init;
 
-        if (std::abs(t-t_0) < 1e-10)
-             source = E_0 * std::sin(2.0 * Config::freq * t - phase);
-        else   
-            source = E_0 * (std::sin(Config::pi * Config::BW * (t-t_0) / Config::pi * Config::BW * (t-t_0))) * std::sin(2.0 * Config::freq * t - phase);
+        double arg = Config::pi * Config::BW * (t - t_0);
+        double sinc_val = 1.0; 
         
-        Ez_future[idx] += source;
+        if (std::abs(arg) > 1e-10) {
+            sinc_val = std::sin(arg) / arg;
+        }
+        
+        source = E_0 * sinc_val * std::sin(2.0 * Config::pi * Config::freq * t - phase);
+        
+        Ez_future[idx] = source;
     }
 }
 
@@ -131,7 +135,7 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
 
                 // Muscle -> Fat boundary
                 if (std::abs(d-Config::R_muscle) <= dx/2.0){
-                    sigma_ex[idx] = sigma_ey[idx] = (Config::sigma_muscle+Config::R_muscle)/2.0;
+                    sigma_ex[idx] = sigma_ey[idx] = (Config::sigma_muscle + Config::sigma_fat)/2.0;
                     sigma_mx[idx] = sigma_my[idx] = 0.0;
                     eps_r[idx] = (Config::eps_r_muscle + Config::eps_r_fat) / 2.0;   
                 }
@@ -253,7 +257,7 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
         // compute real time value
         double t = n * dt;
         // magnetic field
-        #pragma omp parallel for
+        #pragma omp parallel for schedule(guided)
         for (int i=0; i<Nx_points-1; i++){
             for (int j=0; j<Ny_points-1; j++){
                 int idx = i * Ny_points + j;
@@ -266,7 +270,7 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
         }
 
         // electric field
-        #pragma omp parallel for 
+        #pragma omp parallel for schedule(guided)
         for (int i=1; i<Nx_points; i++){
             for (int j=1; j<Ny_points; j++){
                 int idx = i * Ny_points + j;
@@ -285,7 +289,7 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
         compute_source(Nx_points, Ny_points, Ez_future, n, dt, coil);
 
         // swap values
-        #pragma omp parallel for
+        #pragma omp parallel for schedule(guided)
         for (int i=0; i<Nx_points; i++){
             for (int j=0; j<Ny_points; j++){
                 int idx = i * Ny_points + j;
