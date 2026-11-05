@@ -3,3 +3,4 @@
 *.csv
 *.py
 .DS_Store
+.vscode
