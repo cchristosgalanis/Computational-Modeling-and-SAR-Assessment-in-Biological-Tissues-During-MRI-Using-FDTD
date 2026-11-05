@@ -1,6 +1,10 @@
 #ifndef MAXWELL2D_HPP
 #define MAXWELL2D_HPP
+
 #include<vector>
+
+#include"Config.hpp"
+
 
 class Maxwell2D{
     public:
@@ -16,18 +20,21 @@ class Maxwell2D{
         void coef_val_magnetic(int Nx_points, int Ny_points, double *sigma_mx, double *sigma_my, double *C_hx1, double *C_hx2,
             double *C_hy1, double *C_hy2);
 
+        // function to create source rungs
+        void source_rungs(int Nx_points, int Ny_points, std::vector<Config::Rung> &coil);
+            
         // FDTD solver function
         void FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, const double *C_ezx2, const double *C_ezy1, const double *C_ezy2,
-            const double *C_hx1, const double *C_hx2, const double *C_hy1, const double *C_hy2, const std::vector<Config::Rung> &coil, 
-            double *Hx_present, double *Hx_future, double *Hy_present, double *Hy_future, double *Ezx_present, double *Ezx_future, double *Ezy_present,
-            double *Ezy_future, double *Ez_present, double *Ez_future);
+            const double *C_hx1, const double *C_hx2, const double *C_hy1, const double *C_hy2, std::vector<Config::Rung> &coil, const double *sigma_ex,
+            const double *rho, double *Hx_present, double *Hx_future, double *Hy_present, double *Hy_future, double *Ezx_present, double *Ezx_future, double *Ezy_present,
+            double *Ezy_future, double *Ez_present, double *Ez_future, double *SAR);
 
     private:
         // function to compute L2-norm
-        double L2n_norm(double x, double y, double x_center, double y_center);
+        double L2n_norm(double x, double y, double x_center, double y_center); 
 
-        // function to create source rungs
-        void source_rungs(int Nx_points, int Ny_points, std::vector<Config::Rung> &coil); 
+        // function to compute source term 
+        void compute_source(int Nx_points, int Ny_points, double *Ez_future, int n_step, double dt, std::vector<Config::Rung> &coil);
 };
 
 

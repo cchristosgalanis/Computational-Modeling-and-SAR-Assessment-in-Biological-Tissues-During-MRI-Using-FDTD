@@ -5,19 +5,22 @@
 
 namespace Config{
     const int N_points = 1500;
-    const int Nx_points = 30;
-    const int Ny_points = 25;
+    const int Nx_points = 100;
+    const int Ny_points = 100;
     const double T_total = 4.0e-6; // time of simulation 
     const double x_start = 0.0;
-    const double x_end = 1.0;
+    const double x_end = 0.8;
     const double y_start = 0.0;
-    const double y_end = 1.0;
+    const double y_end = 0.8;
     
     // const variables for problem
     const double c = 2.998e8;
     const double pi = std::acos(-1.0);
     const double mu_0 = 4.0 * pi * 1e-7;
     const double eps_0 = 8.854e-12;
+
+    // Z_0 value
+    const double Z_0 = std::sqrt(mu_0 / eps_0);
 
     /*
         constant parameters for 1D MRI simulation for constant dielectric 1.5 Τ
@@ -33,9 +36,9 @@ namespace Config{
     const int empty_space = 16; 
 
     // const values for each radius | R_muscle < R_fat < R_skin
-    const double R_muscle = 0.10;
-    const double R_fat = 0.13; // assume that typical fat is 3cm
-    const double R_skin = 0.14; // assume that typical skin is 1cm
+    const double R_muscle = 0.15;
+    const double R_fat = 0.19; // assume that typical fat is 3cm
+    const double R_skin = 0.192; // assume that typical skin is 1cm
 
    // parameters for 1.5 Tesla simulation to 63.87 MHz Larmor frequency
    // dielectric const values
@@ -62,7 +65,9 @@ namespace Config{
    };
 
    // paremeters for Birdcage coil
-   int rungs = 32;
-   double R_coil = 0.20;
+   const int rungs = 32;
+   const double R_coil = 0.32;
+   const double H_target = 15.92;
+   const double E_init = H_target * Z_0; // initial value for electric field for source term
 }
 #endif

@@ -2,6 +2,7 @@
 #include"Maxwell2D.hpp"
 #include<cmath>
 #include<vector>
+#include<omp.h>
 
 /*
     functions implementations for 2D solver 
@@ -43,6 +44,31 @@ void Maxwell2D::source_rungs(int Nx_points, int Ny_points, std::vector<Config::R
     }
 }
 
+// function to compute source to Ez
+void Maxwell2D::compute_source(int Nx_points, int Ny_points, double *Ez_future, int n_step, double dt, std::vector<Config::Rung> &coil){
+    // shift initial time of pulse
+    double t_0 = 3.0 / Config::BW;
+    double t = n_step * dt;
+
+    for (int k=0; k<coil.size(); k++){
+        // get stuct's variables
+        int i = coil[k].i;
+        int j = coil[k].j;
+        double phase = coil[k].phase;
+        int idx = i * Ny_points + j;
+        double source = 1.0;
+
+        double E_0 = Config::E_init;
+
+        if (std::abs(t-t_0) < 1e-10)
+             source = E_0 * std::sin(2.0 * Config::freq * t - phase);
+        else   
+            source = E_0 * (std::sin(Config::pi * Config::BW * (t-t_0) / Config::pi * Config::BW * (t-t_0))) * std::sin(2.0 * Config::freq * t - phase);
+        
+        Ez_future[idx] += source;
+    }
+}
+
 // function to create grid
 void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, double *sigma_ey,
     double *sigma_mx, double *sigma_my, double *eps_r, double *rho){
@@ -61,7 +87,7 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
     for (int i=0; i<Nx_points; i++){
         for (int j=0; j<Ny_points; j++){
             // idx for flatten memory
-            int idx = i * Nx_points + j;
+            int idx = i * Ny_points + j;
 
             // compute real x and y values
             double x = i * dx;
@@ -75,20 +101,24 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
             if (i < Config::L_pml){
                 sigma_ex[idx] = sigma_max * std::pow((double)(Config::L_pml - i)/Config::L_pml,m);
                 sigma_mx[idx] = sigma_ex[idx] * (Config::mu_0 / Config::eps_0);
+                eps_r[idx] = 1.0;
             }
             else if (i >= Nx_points - Config::R_pml){
                 sigma_ex[idx] = sigma_max * std::pow((double)(i-(Nx_points - Config::R_pml)+1)/Config::R_pml,m);
-                sigma_mx[idx] = sigma_mx[idx] * (Config::mu_0 / Config::eps_0);
+                sigma_mx[idx] = sigma_ex[idx] * (Config::mu_0 / Config::eps_0);
+                eps_r[idx] = 1.0;
             }
 
             // compute PML in Y-axe
             if (j < Config::L_pml){
-                sigma_ey[idx] = sigma_max * std::pow((double)(Config::L_pml - i)/Config::L_pml,m);
-                sigma_my[idx] = sigma_my[idx] * (Config::mu_0 / Config::eps_0);
+                sigma_ey[idx] = sigma_max * std::pow((double)(Config::L_pml - j)/Config::L_pml,m);
+                sigma_my[idx] = sigma_ey[idx] * (Config::mu_0 / Config::eps_0);
+                eps_r[idx] = 1.0;
             }
             else if (j >= Ny_points - Config::L_pml){
-                sigma_ey[idx] = sigma_max * std::pow((double)(i-(Ny_points-Config::L_pml)+1),m);
+                sigma_ey[idx] = sigma_max * std::pow((double)(j-(Ny_points-Config::L_pml)+1)/Config::L_pml,m);
                 sigma_my[idx] = sigma_ey[idx] * (Config::mu_0 / Config::eps_0);
+                eps_r[idx] = 1.0;
             }
 
             // check position to create phantom circles | outside PML
@@ -167,7 +197,7 @@ void Maxwell2D::coef_val_electric(int Nx_points, int Ny_points, double *sigma_ex
     
         for (int i=0; i<Nx_points; i++){
             for (int j=0; j<Ny_points; j++){
-                int idx = i * Nx_points + j;
+                int idx = i * Ny_points + j;
 
                 // coef values for Ezx field
                 C_ezx1[idx] = (2.0*Config::eps_0*eps_r[idx] - sigma_ex[idx]*dt) / (2.0*Config::eps_0*eps_r[idx] + sigma_ex[idx]*dt);
@@ -207,9 +237,9 @@ void Maxwell2D::coef_val_magnetic(int Nx_points, int Ny_points, double *sigma_mx
 
 // FDTD solver
 void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, const double *C_ezx2, const double *C_ezy1, const double *C_ezy2,
-            const double *C_hx1, const double *C_hx2, const double *C_hy1, const double *C_hy2, const std::vector<Config::Rung> &coil, 
-            double *Hx_present, double *Hx_future, double *Hy_present, double *Hy_future, double *Ezx_present, double *Ezx_future, double *Ezy_present,
-            double *Ezy_future, double *Ez_present, double *Ez_future){
+            const double *C_hx1, const double *C_hx2, const double *C_hy1, const double *C_hy2, std::vector<Config::Rung> &coil, const double *sigma_ex, 
+            const double *rho, double *Hx_present, double *Hx_future, double *Hy_present, double *Hy_future, double *Ezx_present, double *Ezx_future, double *Ezy_present,
+            double *Ezy_future, double *Ez_present, double *Ez_future, double *SAR){
     
     // compute dx and dy and dt
     double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
@@ -223,34 +253,68 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
         // compute real time value
         double t = n * dt;
         // magnetic field
-        for (int i=0; i<Nx_points; i++){
-            for (int j=0; j<Ny_points; j++){
+        #pragma omp parallel for
+        for (int i=0; i<Nx_points-1; i++){
+            for (int j=0; j<Ny_points-1; j++){
                 int idx = i * Ny_points + j;
 
                 // X-axe -> Hx
-                Hx_future[idx] = C_hx1[idx] * Hx_present[idx] - C_hx2[idx] * (Ez_present[idx+1] - Ez_future[idx]);
+                Hx_future[idx] = C_hx1[idx] * Hx_present[idx] - C_hx2[idx] * (Ez_present[idx+1] - Ez_present[idx]);
                 // Y-axe -> Hy
-                Hy_future[idx] = C_hy1[idx] * Hy_present[idx] + C_hy2[idx] * (Ez_future[idx + Ny_points] - Ez_future[idx]);
+                Hy_future[idx] = C_hy1[idx] * Hy_present[idx] + C_hy2[idx] * (Ez_present[idx + Ny_points] - Ez_present[idx]);
             }
         }
 
         // electric field
-        for (int i=0; i<Nx_points; i++){
-            for (int j=0; j<Ny_points; j++){
+        #pragma omp parallel for 
+        for (int i=1; i<Nx_points; i++){
+            for (int j=1; j<Ny_points; j++){
                 int idx = i * Ny_points + j;
 
                 // Ezx field
                 Ezx_future[idx] = C_ezx1[idx] * Ezx_present[idx] + C_ezx2[idx] * (Hy_future[idx] - Hy_future[idx-Ny_points]);
                 // Ezy field
-                Ezy_future[idx] = C_ezy1[idx] * Ezx_present[idx] - C_ezy2[idx] * (Hx_future[idx] - Hx_future[idx-1]);
+                Ezy_future[idx] = C_ezy1[idx] * Ezy_present[idx] - C_ezy2[idx] * (Hx_future[idx] - Hx_future[idx-1]);
 
                 // Ez = Ezx + Ezy
                 Ez_future[idx] = Ezx_future[idx] + Ezy_future[idx];
             }
         }
+
+        // compute source 
+        compute_source(Nx_points, Ny_points, Ez_future, n, dt, coil);
+
+        // swap values
+        #pragma omp parallel for
+        for (int i=0; i<Nx_points; i++){
+            for (int j=0; j<Ny_points; j++){
+                int idx = i * Ny_points + j;
+
+                // magnetic field update
+                Hx_present[idx] = Hx_future[idx];
+                Hy_present[idx] = Hy_future[idx];
+                
+                // electric field update
+                Ezx_present[idx] = Ezx_future[idx];
+                Ezy_present[idx] = Ezy_future[idx];
+                Ez_present[idx] = Ez_future[idx];
+
+                // compute SAR
+                SAR[idx] += Ez_future[idx] * Ez_future[idx] * dt;
+            }
+        }
     }
 
+    // compute average SAR
+    // average SAR
+    for (int i=0; i<Nx_points; i++){
+        for (int j=0; j<Ny_points; j++){
+            int idx = i * Ny_points + j;
 
-
-    
+            if (rho[idx] > 0.0)
+                SAR[idx] = (sigma_ex[idx] / (rho[idx] * Config::T_total)) * SAR[idx]; // assume that σ_x = σ_y isotropic
+            else 
+                SAR[idx] = 0.0;
+        }
+    }
 }
