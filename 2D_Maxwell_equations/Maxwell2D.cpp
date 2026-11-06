@@ -242,8 +242,8 @@ void Maxwell2D::coef_val_magnetic(int Nx_points, int Ny_points, double *sigma_mx
 // FDTD solver
 void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, const double *C_ezx2, const double *C_ezy1, const double *C_ezy2,
             const double *C_hx1, const double *C_hx2, const double *C_hy1, const double *C_hy2, std::vector<Config::Rung> &coil, const double *sigma_ex, 
-            const double *rho, double *Hx_present, double *Hx_future, double *Hy_present, double *Hy_future, double *Ezx_present, double *Ezx_future, double *Ezy_present,
-            double *Ezy_future, double *Ez_present, double *Ez_future, double *SAR){
+            const double *rho, double* __restrict__ Hx_present, double* __restrict__ Hx_future, double* __restrict__  Hy_present, double* __restrict__ Hy_future, double* __restrict__ Ezx_present, double* __restrict__  Ezx_future, double* __restrict__ Ezy_present,
+            double* __restrict__  Ezy_future, double* __restrict__ Ez_present, double* __restrict__ Ez_future, double *SAR){
     
     // compute dx and dy and dt
     double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
@@ -253,70 +253,84 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
     // N_steps for FDTD
     int N_steps = std::ceil(Config::T_total / dt);
 
+    // swap pointers
+    double* hx_curr_p = Hx_present;
+    double* hx_next_p = Hx_future;
+    double* hy_curr_p = Hy_present;
+    double* hy_next_p = Hy_future;
+
+    double* ezx_curr_p = Ezx_present;
+    double* ezx_next_p = Ezx_future;
+    double* ezy_curr_p = Ezy_present;
+    double* ezy_next_p = Ezy_future;
+    double* ez_curr_p  = Ez_present;
+    double* ez_next_p  = Ez_future;
+
     for (int n=0; n<N_steps; n++){
         // compute real time value
         double t = n * dt;
-        // magnetic field
+
+        //  magnetic field
         #pragma omp parallel for schedule(guided)
         for (int i=0; i<Nx_points-1; i++){
             for (int j=0; j<Ny_points-1; j++){
                 int idx = i * Ny_points + j;
 
-                // X-axe -> Hx
-                Hx_future[idx] = C_hx1[idx] * Hx_present[idx] - C_hx2[idx] * (Ez_present[idx+1] - Ez_present[idx]);
-                // Y-axe -> Hy
-                Hy_future[idx] = C_hy1[idx] * Hy_present[idx] + C_hy2[idx] * (Ez_present[idx + Ny_points] - Ez_present[idx]);
+                hx_next_p[idx] = C_hx1[idx] * hx_curr_p[idx] - C_hx2[idx] * (ez_curr_p[idx+1] - ez_curr_p[idx]);
+                hy_next_p[idx] = C_hy1[idx] * hy_curr_p[idx] + C_hy2[idx] * (ez_curr_p[idx + Ny_points] - ez_curr_p[idx]);
             }
         }
 
-        // electric field
+        //  electric field
         #pragma omp parallel for schedule(guided)
         for (int i=1; i<Nx_points; i++){
             for (int j=1; j<Ny_points; j++){
                 int idx = i * Ny_points + j;
 
-                // Ezx field
-                Ezx_future[idx] = C_ezx1[idx] * Ezx_present[idx] + C_ezx2[idx] * (Hy_future[idx] - Hy_future[idx-Ny_points]);
-                // Ezy field
-                Ezy_future[idx] = C_ezy1[idx] * Ezy_present[idx] - C_ezy2[idx] * (Hx_future[idx] - Hx_future[idx-1]);
+                ezx_next_p[idx] = C_ezx1[idx] * ezx_curr_p[idx] + C_ezx2[idx] * (hy_next_p[idx] - hy_next_p[idx-Ny_points]);
+                ezy_next_p[idx] = C_ezy1[idx] * ezy_curr_p[idx] - C_ezy2[idx] * (hx_next_p[idx] - hx_next_p[idx-1]);
 
-                // Ez = Ezx + Ezy
-                Ez_future[idx] = Ezx_future[idx] + Ezy_future[idx];
+                ez_next_p[idx] = ezx_next_p[idx] + ezy_next_p[idx];
             }
         }
 
         // compute source 
-        compute_source(Nx_points, Ny_points, Ez_future, n, dt, coil);
+        compute_source(Nx_points, Ny_points, ez_next_p, n, dt, coil);
 
-        // swap values
+        // 4. compute SAR
         #pragma omp parallel for schedule(guided)
         for (int i=0; i<Nx_points; i++){
             for (int j=0; j<Ny_points; j++){
                 int idx = i * Ny_points + j;
-
-                // magnetic field update
-                Hx_present[idx] = Hx_future[idx];
-                Hy_present[idx] = Hy_future[idx];
-                
-                // electric field update
-                Ezx_present[idx] = Ezx_future[idx];
-                Ezy_present[idx] = Ezy_future[idx];
-                Ez_present[idx] = Ez_future[idx];
-
-                // compute SAR
-                SAR[idx] += Ez_future[idx] * Ez_future[idx] * dt;
+                SAR[idx] += ez_next_p[idx] * ez_next_p[idx] * dt;
             }
+        }
+
+        // pointers swap
+        std::swap(hx_curr_p, hx_next_p);
+        std::swap(hy_curr_p, hy_next_p);
+        std::swap(ezx_curr_p, ezx_next_p);
+        std::swap(ezy_curr_p, ezy_next_p);
+        std::swap(ez_curr_p,  ez_next_p);
+    }
+    
+    if (N_steps % 2 != 0) {
+        #pragma omp parallel for schedule(guided)
+        for (int i = 0; i < Nx_points * Ny_points; ++i) {
+            Ez_present[i] = Ez_future[i];
+            Hx_present[i] = Hx_future[i];
+            Hy_present[i] = Hy_future[i];
         }
     }
 
     // compute average SAR
-    // average SAR
+    #pragma omp parallel for schedule(guided)
     for (int i=0; i<Nx_points; i++){
         for (int j=0; j<Ny_points; j++){
             int idx = i * Ny_points + j;
 
             if (rho[idx] > 0.0)
-                SAR[idx] = (sigma_ex[idx] / (rho[idx] * Config::T_total)) * SAR[idx]; // assume that σ_x = σ_y isotropic
+                SAR[idx] = (sigma_ex[idx] / (rho[idx] * Config::T_total)) * SAR[idx];
             else 
                 SAR[idx] = 0.0;
         }

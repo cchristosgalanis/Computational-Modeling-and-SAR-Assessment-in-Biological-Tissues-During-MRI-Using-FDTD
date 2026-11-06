@@ -26,8 +26,8 @@ class Maxwell2D{
         // FDTD solver function
         void FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, const double *C_ezx2, const double *C_ezy1, const double *C_ezy2,
             const double *C_hx1, const double *C_hx2, const double *C_hy1, const double *C_hy2, std::vector<Config::Rung> &coil, const double *sigma_ex,
-            const double *rho, double *Hx_present, double *Hx_future, double *Hy_present, double *Hy_future, double *Ezx_present, double *Ezx_future, double *Ezy_present,
-            double *Ezy_future, double *Ez_present, double *Ez_future, double *SAR);
+            const double *rho, double* __restrict__ Hx_present, double* __restrict__ Hx_future, double* __restrict__  Hy_present, double* __restrict__ Hy_future, double* __restrict__ Ezx_present, double* __restrict__  Ezx_future, double* __restrict__ Ezy_present,
+            double* __restrict__  Ezy_future, double* __restrict__ Ez_present, double* __restrict__ Ez_future, double *SAR);
 
     private:
         // function to compute L2-norm
