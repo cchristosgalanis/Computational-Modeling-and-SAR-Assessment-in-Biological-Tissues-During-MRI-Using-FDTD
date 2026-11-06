@@ -129,29 +129,6 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
             if (!(i<Config::L_pml || i>=Nx_points-Config::R_pml || j<Config::L_pml || j>=Ny_points-Config::L_pml)){
                 double d = L2n_norm(x,y,x_center,y_center);
 
-                /*
-                    Interface boundaries | Tolerance band is: |d - R| <= dx/2
-                */
-
-                // Muscle -> Fat boundary
-                if (std::abs(d-Config::R_muscle) <= dx/2.0){
-                    sigma_ex[idx] = sigma_ey[idx] = (Config::sigma_muscle + Config::sigma_fat)/2.0;
-                    sigma_mx[idx] = sigma_my[idx] = 0.0;
-                    eps_r[idx] = (Config::eps_r_muscle + Config::eps_r_fat) / 2.0;   
-                }
-                // Fat -> Skin boundary
-                if (std::abs(d-Config::R_fat) <= dx/2.0){
-                    sigma_ex[idx] = sigma_ey[idx] = (Config::sigma_fat + Config::sigma_skin)/2.0;
-                    sigma_mx[idx] = sigma_my[idx] = 0.0;
-                    eps_r[idx] = (Config::eps_r_fat + Config::eps_r_skin)/2.0;
-                }
-                // Skin -> air boundary
-                if (std::abs(d-Config::R_skin) <= dx/2.0){
-                    sigma_ex[idx] = sigma_ey[idx] = Config::sigma_skin/2.0;
-                    sigma_mx[idx] = sigma_my[idx] = 0.0;
-                    eps_r[idx] = Config::eps_r_skin/2.0;
-                }
-
                 /* 
                     circles for each
                 */
@@ -183,6 +160,30 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
                     sigma_mx[idx] = sigma_my[idx] = 0.0;
                     eps_r[idx] = 1.0;
                     rho[idx] = 0.0;
+                }
+
+
+                /*
+                    Interface boundaries | Tolerance band is: |d - R| <= dx/2
+                */
+
+                // Muscle -> Fat boundary
+                if (std::abs(d-Config::R_muscle) <= dx/2.0){
+                    sigma_ex[idx] = sigma_ey[idx] = (Config::sigma_muscle + Config::sigma_fat)/2.0;
+                    sigma_mx[idx] = sigma_my[idx] = 0.0;
+                    eps_r[idx] = (Config::eps_r_muscle + Config::eps_r_fat) / 2.0;   
+                }
+                // Fat -> Skin boundary
+                if (std::abs(d-Config::R_fat) <= dx/2.0){
+                    sigma_ex[idx] = sigma_ey[idx] = (Config::sigma_fat + Config::sigma_skin)/2.0;
+                    sigma_mx[idx] = sigma_my[idx] = 0.0;
+                    eps_r[idx] = (Config::eps_r_fat + Config::eps_r_skin)/2.0;
+                }
+                // Skin -> air boundary
+                if (std::abs(d-Config::R_skin) <= dx/2.0){
+                    sigma_ex[idx] = sigma_ey[idx] = Config::sigma_skin/2.0;
+                    sigma_mx[idx] = sigma_my[idx] = 0.0;
+                    eps_r[idx] = Config::eps_r_skin/2.0;
                 }
             }
         }
@@ -306,14 +307,14 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
             }
         }
 
-        // pointers swap
+        // swap values
         std::swap(hx_curr_p, hx_next_p);
         std::swap(hy_curr_p, hy_next_p);
         std::swap(ezx_curr_p, ezx_next_p);
         std::swap(ezy_curr_p, ezy_next_p);
         std::swap(ez_curr_p,  ez_next_p);
     }
-    
+
     if (N_steps % 2 != 0) {
         #pragma omp parallel for schedule(guided)
         for (int i = 0; i < Nx_points * Ny_points; ++i) {
