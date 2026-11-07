@@ -27,14 +27,19 @@ class Maxwell2D{
         void FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, const double *C_ezx2, const double *C_ezy1, const double *C_ezy2,
             const double *C_hx1, const double *C_hx2, const double *C_hy1, const double *C_hy2, std::vector<Config::Rung> &coil, const double *sigma_ex,
             const double *rho, double* __restrict__ Hx_present, double* __restrict__ Hx_future, double* __restrict__  Hy_present, double* __restrict__ Hy_future, double* __restrict__ Ezx_present, double* __restrict__  Ezx_future, double* __restrict__ Ezy_present,
-            double* __restrict__  Ezy_future, double* __restrict__ Ez_present, double* __restrict__ Ez_future, double *SAR);
+            double* __restrict__  Ezy_future, double* __restrict__ Ez_present, double* __restrict__ Ez_future, double *SAR, double* Ez_t1, double* Hx_t1, double* Hy_t1, 
+            double* Ez_t2, double* Hx_t2, double* Hy_t2, 
+            double* Ez_t3, double* Hx_t3, double* Hy_t3);
 
     private:
         // function to compute L2-norm
         double L2n_norm(double x, double y, double x_center, double y_center); 
 
         // function to compute source term 
-        void compute_source(int Nx_points, int Ny_points, double *Ez_future, int n_step, double dt, std::vector<Config::Rung> &coil);
+        void compute_source(int Nx_points, int Ny_points, double *Ez_future, double *Ezx_future, double *Ezy_future, int n_step, double dt, std::vector<Config::Rung> &coil);
+
+        // function to compute current at every rung
+        double I_rung(double I_0, int rungs, int curr_rung);
 };
 
 

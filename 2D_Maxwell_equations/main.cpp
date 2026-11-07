@@ -18,7 +18,7 @@ int main(){
     std::vector<double> sigma_ey(N_total, 0.0);
     std::vector<double> sigma_mx(N_total, 0.0);
     std::vector<double> sigma_my(N_total, 0.0);
-    std::vector<double> eps_r(N_total, 0.0);
+    std::vector<double> eps_r(N_total, 1.0);
     std::vector<double> rho(N_total, 0.0);
 
     /*
@@ -46,6 +46,11 @@ int main(){
     std::vector<double> Hx_future(N_total, 0.0);
     std::vector<double> Hy_present(N_total, 0.0);
     std::vector<double> Hy_future(N_total, 0.0);
+
+    // snapshot vectors
+    std::vector<double> Ez_t1(N_total, 0.0), Hx_t1(N_total, 0.0), Hy_t1(N_total, 0.0);
+    std::vector<double> Ez_t2(N_total, 0.0), Hx_t2(N_total, 0.0), Hy_t2(N_total, 0.0);
+    std::vector<double> Ez_t3(N_total, 0.0), Hx_t3(N_total, 0.0), Hy_t3(N_total, 0.0);
 
     // vector for SAR 
     std::vector<double> SAR(N_total, 0.0);
@@ -81,7 +86,10 @@ int main(){
     // FDTD solver
     solver.FDTD_solver(Config::Nx_points, Config::Ny_points, C_ezx1.data(), C_ezx2.data(), C_ezy1.data(), C_ezy2.data(), C_hx1.data(), C_hx2.data(),
     C_hy1.data(), C_hy2.data(), rung, sigma_ex.data(), rho.data(), Hx_present.data(), Hx_future.data(), Hy_present.data(), Hy_future.data(), Ezx_present.data(), Ezx_future.data(),
-    Ezy_present.data(), Ezy_future.data(), Ez_present.data(), Ez_future.data(), SAR.data());
+    Ezy_present.data(), Ezy_future.data(), Ez_present.data(), Ez_future.data(), SAR.data(),
+    Ez_t1.data(), Hx_t1.data(), Hy_t1.data(),
+    Ez_t2.data(), Hx_t2.data(), Hy_t2.data(),
+    Ez_t3.data(), Hx_t3.data(), Hy_t3.data());
 
     /* 
 
@@ -89,26 +97,55 @@ int main(){
 
     */
 
+//     double dx = (Config::x_end - Config::x_start) / (Config::Nx_points - 1);
+//     double dy = (Config::y_end - Config::y_start) / (Config::Ny_points - 1);
+
+//     std::ofstream out_file("FDTD_2D.csv");
+//     out_file << "x,y,Ez,Hx,Hy,SAR\n";
+
+//     for (int i=0; i<Config::Nx_points; i++){
+//         for (int j=0; j<Config::Ny_points; j++){
+//             int idx = i * Config::Ny_points + j;
+//             double x = Config::x_start + (i*dx);
+//             double y = Config::y_start + (j*dy);
+
+//             out_file << x << ","
+//                  << y << "," 
+//                  << Ez_future[idx] << ","
+//                  << Hx_future[idx] << ","
+//                  << Hy_future[idx] << ","
+//                  << SAR[idx] << "\n";
+//         }
+//     }
+
+//    return 0;
+
+// snapshots
     double dx = (Config::x_end - Config::x_start) / (Config::Nx_points - 1);
     double dy = (Config::y_end - Config::y_start) / (Config::Ny_points - 1);
+    const double E_limit = 1000.0;
+    double H_limit = 5.0; 
 
-    std::ofstream out_file("FDTD_2D.csv");
-    out_file << "x,y,Ez,Hx,Hy,SAR\n";
-
-    for (int i=0; i<Config::Nx_points; i++){
-        for (int j=0; j<Config::Ny_points; j++){
-            int idx = i * Config::Ny_points + j;
-            double x = Config::x_start + (i*dx);
-            double y = Config::y_start + (j*dy);
-
-            out_file << x << ","
-                 << y << "," 
-                 << Ez_future[idx] << ","
-                 << Hx_future[idx] << ","
-                 << Hy_future[idx] << ","
-                 << SAR[idx] << "\n";
+    auto save_csv = [&](const std::string& filename, const std::vector<double>& Ez, const std::vector<double>& Hx, const std::vector<double>& Hy) {
+        std::ofstream out(filename);
+        out << "x,y,Ez,Hx,Hy,SAR\n";
+        for (int i=0; i<Config::Nx_points; i++){
+            for (int j=0; j<Config::Ny_points; j++){
+                int idx = i * Config::Ny_points + j;
+                double x = Config::x_start + (i*dx);
+                double y = Config::y_start + (j*dy);
+                double Ez_plot = std::max(-E_limit, std::min(Ez[idx], E_limit));
+                double Hx_plot = std::max(-H_limit, std::min(Hx[idx], H_limit));
+                double Hy_plot = std::max(-H_limit, std::min(Hy[idx], H_limit));
+                out << x << "," << y << "," << Ez_plot << "," << Hx_plot << "," << Hy_plot << "," << SAR[idx] << "\n";
+            }
         }
-    }
+    };
 
-   return 0;
+    save_csv("FDTD_2D_t1_Peak.csv", Ez_t1, Hx_t1, Hy_t1);
+    save_csv("FDTD_2D_t2_Phantom.csv", Ez_t2, Hx_t2, Hy_t2);
+    save_csv("FDTD_2D_t3_Reflection.csv", Ez_t3, Hx_t3, Hy_t3);
+
+    std::cout << "Simulation completed. Saved 3 snapshots.\n";
+    return 0;
 }

@@ -44,34 +44,67 @@ void Maxwell2D::source_rungs(int Nx_points, int Ny_points, std::vector<Config::R
     }
 }
 
-// function to compute source to Ez
-void Maxwell2D::compute_source(int Nx_points, int Ny_points, double *Ez_future, int n_step, double dt, std::vector<Config::Rung> &coil){
-    // shift initial time of pulse
+// function to compute current to each rung
+double Maxwell2D::I_rung(double I_0, int rungs, int curr_rung){
+    return I_0 * std::cos((2*Config::pi * (curr_rung+1)) / rungs); // using curr_rung+1 because in compute source funtion k=0 for initial value
+}
+
+void Maxwell2D::compute_source(int Nx_points, int Ny_points, double *Ez_future, double *Ezx_future, double *Ezy_future, int n_step, double dt, std::vector<Config::Rung> &coil){
     double t_0 = 3.0 / Config::BW;
+    double T_pulse = 2.0 * t_0;
     double t = n_step * dt;
 
-    for (int k=0; k<coil.size(); k++){
-        // get stuct's variables
-        int i = coil[k].i;
-        int j = coil[k].j;
+    if (t > T_pulse) return;
+
+    // matric for rung
+    const double w[3][3] = {
+        {0.0625, 0.125, 0.0625},
+        {0.1250, 0.250, 0.1250},
+        {0.0625, 0.125, 0.0625}
+    };
+
+    double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
+    double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
+    double scaler_factor = dt / (Config::eps_0 * (dx * dy));
+
+    // compute sinc with hannin
+    double arg = Config::pi * Config::BW * (t - t_0);
+    double raw_sinc = (std::abs(arg) > 1e-10) ? (std::sin(arg) / arg) : 1.0;
+    double hanning = 0.5 * (1.0 - std::cos(2.0 * Config::pi * t / T_pulse));
+    double envelope = Config::I_0 * raw_sinc * hanning;
+
+    double omega_t = 2.0 * Config::pi * Config::freq * (t - t_0);
+
+    for (size_t k = 0; k < coil.size(); k++){
+        int ic = coil[k].i;
+        int jc = coil[k].j;
         double phase = coil[k].phase;
-        int idx = i * Ny_points + j;
-        double source = 1.0;
 
-        double E_0 = Config::E_init;
+        // Quadrature drive 
+        double I_source = envelope * std::sin(omega_t - phase);
+        double delta_E = scaler_factor * I_source;
 
-        double arg = Config::pi * Config::BW * (t - t_0);
-        double sinc_val = 1.0; 
-        
-        if (std::abs(arg) > 1e-10) {
-            sinc_val = std::sin(arg) / arg;
+        // Κατανομή της διέγερσης στα 3x3 γειτονικά κελιά
+        for (int di = -1; di <= 1; di++){
+            int ni = ic + di;
+            if (ni <= 0 || ni >= Nx_points - 1) continue;
+
+            for (int dj = -1; dj <= 1; dj++){
+                int nj = jc + dj;
+                if (nj <= 0 || nj >= Ny_points - 1) continue;
+
+                int idx = ni * Ny_points + nj;
+                double term = 0.5 * delta_E * w[di + 1][dj + 1];
+
+                Ezx_future[idx] += term;
+                Ezy_future[idx] += term;
+                Ez_future[idx] = Ezx_future[idx] + Ezy_future[idx];
+            }
         }
-        
-        source = E_0 * sinc_val * std::sin(2.0 * Config::pi * Config::freq * t - phase);
-        
-        Ez_future[idx] = source;
     }
 }
+
+
 
 // function to create grid
 void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, double *sigma_ey,
@@ -81,8 +114,8 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
     double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
 
     // compute real center value
-    double x_center = (Nx_points * dx) / 2.0;
-    double y_center = (Ny_points * dy) / 2.0;   
+    double x_center = Config::x_start + (Nx_points - 1) * dx / 2.0;
+    double y_center = Config::y_start + (Ny_points - 1) * dy / 2.0;
 
     // parameters for polynomial approach
     int m = 3;
@@ -198,7 +231,7 @@ void Maxwell2D::coef_val_electric(int Nx_points, int Ny_points, double *sigma_ex
         // compute dx, dy and dt by CFL approach
         double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
         double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
-        double dt = 0.99 / (Config::c * std::sqrt(std::pow(1.0/dx,2) + std::pow(1.0/dy,2)));
+        double dt = 0.95 / (Config::c * std::sqrt(std::pow(1.0/dx,2) + std::pow(1.0/dy,2)));
     
         for (int i=0; i<Nx_points; i++){
             for (int j=0; j<Ny_points; j++){
@@ -222,7 +255,7 @@ void Maxwell2D::coef_val_magnetic(int Nx_points, int Ny_points, double *sigma_mx
         // compute dx, dy and dt
         double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
         double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
-        double dt = 0.99 / (Config::c * std::sqrt(std::pow(1.0/dx,2) + std::pow(1.0/dy,2)));
+        double dt = 0.95 / (Config::c * std::sqrt(std::pow(1.0/dx,2) + std::pow(1.0/dy,2)));
 
         for (int i=0; i<Nx_points; i++){
             for (int j=0; j<Ny_points; j++){
@@ -244,15 +277,24 @@ void Maxwell2D::coef_val_magnetic(int Nx_points, int Ny_points, double *sigma_mx
 void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, const double *C_ezx2, const double *C_ezy1, const double *C_ezy2,
             const double *C_hx1, const double *C_hx2, const double *C_hy1, const double *C_hy2, std::vector<Config::Rung> &coil, const double *sigma_ex, 
             const double *rho, double* __restrict__ Hx_present, double* __restrict__ Hx_future, double* __restrict__  Hy_present, double* __restrict__ Hy_future, double* __restrict__ Ezx_present, double* __restrict__  Ezx_future, double* __restrict__ Ezy_present,
-            double* __restrict__  Ezy_future, double* __restrict__ Ez_present, double* __restrict__ Ez_future, double *SAR){
+            double* __restrict__  Ezy_future, double* __restrict__ Ez_present, double* __restrict__ Ez_future, double *SAR, double* Ez_t1, double* Hx_t1, double* Hy_t1, double* Ez_t2, double* Hx_t2, double* Hy_t2, 
+            double* Ez_t3, double* Hx_t3, double* Hy_t3){
     
     // compute dx and dy and dt
     double dx = (Config::x_end - Config::x_start) / (Nx_points - 1);
     double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
-    double dt = 0.99 / (Config::c * std::sqrt(std::pow(1.0/dx,2) + std::pow(1.0/dy,2)));
+    double dt = 0.95 / (Config::c * std::sqrt(std::pow(1.0/dx,2) + std::pow(1.0/dy,2)));
 
     // N_steps for FDTD
     int N_steps = std::ceil(Config::T_total / dt);
+
+    double t_0 = 3.0 / Config::BW;
+    double T_larmor = 1.0 / Config::freq;   
+
+    // snapshots
+    int n1 = std::round((0.4 * t_0) / dt);                
+    int n2 = std::round(t_0 / dt);                         
+    int n3 = std::round((t_0 + 0.25 * T_larmor) / dt);             
 
     // swap pointers
     double* hx_curr_p = Hx_present;
@@ -296,7 +338,7 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
         }
 
         // compute source 
-        compute_source(Nx_points, Ny_points, ez_next_p, n, dt, coil);
+        compute_source(Nx_points, Ny_points, ez_next_p, ezx_next_p, ezy_next_p, n, dt, coil);
 
         // 4. compute SAR
         #pragma omp parallel for schedule(guided)
@@ -304,6 +346,25 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
             for (int j=0; j<Ny_points; j++){
                 int idx = i * Ny_points + j;
                 SAR[idx] += ez_next_p[idx] * ez_next_p[idx] * dt;
+            }
+        }
+
+
+        // block to get snapshots
+        if (n == n1) {
+            #pragma omp parallel for schedule(static)
+            for (int i=0; i<Nx_points * Ny_points; i++){
+                Ez_t1[i] = ez_next_p[i]; Hx_t1[i] = hx_next_p[i]; Hy_t1[i] = hy_next_p[i];
+            }
+        } else if (n == n2) {
+            #pragma omp parallel for schedule(static)
+            for (int i=0; i<Nx_points * Ny_points; i++){
+                Ez_t2[i] = ez_next_p[i]; Hx_t2[i] = hx_next_p[i]; Hy_t2[i] = hy_next_p[i];
+            }
+        } else if (n == n3) {
+            #pragma omp parallel for schedule(static)
+            for (int i=0; i<Nx_points * Ny_points; i++){
+                Ez_t3[i] = ez_next_p[i]; Hx_t3[i] = hx_next_p[i]; Hy_t3[i] = hy_next_p[i];
             }
         }
 

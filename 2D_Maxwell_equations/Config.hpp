@@ -5,9 +5,9 @@
 
 namespace Config{
     const int N_points = 1500;
-    const int Nx_points = 1000;
-    const int Ny_points = 1000;
-    const double T_total = 4.0e-6; // time of simulation 
+    const int Nx_points = 700;
+    const int Ny_points = 700;
+    const double T_total = 400e-9; // time of simulation 
     const double x_start = 0.0;
     const double x_end = 0.8;
     const double y_start = 0.0;
@@ -27,8 +27,8 @@ namespace Config{
     */
 
     // parameters for creating each RF pulse 
-    const double freq = 64e6; // frequency
-    const double BW = 2e6; // bandwidth
+    const double freq = 63.87e6; // frequency
+    const double BW = 20.0e6; // bandwidth
 
     // const values for PML 
     const int L_pml = 16;
@@ -69,5 +69,6 @@ namespace Config{
    const double R_coil = 0.32;
    const double H_target = 15.92;
    const double E_init = H_target * Z_0; // initial value for electric field for source term
+   const double I_0 = 4.5; // current value for source -> Htarget = 15.92 A/m
 }
 #endif
