@@ -42,6 +42,4 @@ class Maxwell2D{
         double I_rung(double I_0, int rungs, int curr_rung);
 };
 
-
-
 #endif

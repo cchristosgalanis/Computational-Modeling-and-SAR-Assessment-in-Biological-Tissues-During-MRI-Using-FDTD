@@ -84,7 +84,7 @@ void Maxwell2D::compute_source(int Nx_points, int Ny_points, double *Ez_future, 
         double I_source = envelope * std::sin(omega_t - phase);
         double delta_E = scaler_factor * I_source;
 
-        // Κατανομή της διέγερσης στα 3x3 γειτονικά κελιά
+        // initial pulse distribution
         for (int di = -1; di <= 1; di++){
             int ni = ic + di;
             if (ni <= 0 || ni >= Nx_points - 1) continue;
@@ -313,7 +313,7 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
         // compute real time value
         double t = n * dt;
 
-        //  magnetic field
+        // magnetic field
         #pragma omp parallel for schedule(guided)
         for (int i=0; i<Nx_points-1; i++){
             for (int j=0; j<Ny_points-1; j++){
@@ -324,7 +324,7 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
             }
         }
 
-        //  electric field
+        // electric field
         #pragma omp parallel for schedule(guided)
         for (int i=1; i<Nx_points; i++){
             for (int j=1; j<Ny_points; j++){
@@ -340,7 +340,7 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
         // compute source 
         compute_source(Nx_points, Ny_points, ez_next_p, ezx_next_p, ezy_next_p, n, dt, coil);
 
-        // 4. compute SAR
+        // compute SAR
         #pragma omp parallel for schedule(guided)
         for (int i=0; i<Nx_points; i++){
             for (int j=0; j<Ny_points; j++){
