@@ -1,6 +1,5 @@
 #include"Maxwell2D.hpp"
 #include"Config.hpp"
-#include<cmath>
 #include<iostream>
 #include<vector>
 #include<fstream>
@@ -124,7 +123,7 @@ int main(){
     double dx = (Config::x_end - Config::x_start) / (Config::Nx_points - 1);
     double dy = (Config::y_end - Config::y_start) / (Config::Ny_points - 1);
     const double E_limit = 1000.0;
-    double H_limit = 5.0; 
+    double H_limit = 25.0; 
 
     auto save_csv = [&](const std::string& filename, const std::vector<double>& Ez, const std::vector<double>& Hx, const std::vector<double>& Hy) {
         std::ofstream out(filename);

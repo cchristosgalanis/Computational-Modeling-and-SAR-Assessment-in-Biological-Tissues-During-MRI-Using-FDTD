@@ -69,6 +69,6 @@ namespace Config{
    const double R_coil = 0.32;
    const double H_target = 15.92;
    const double E_init = H_target * Z_0; // initial value for electric field for source term
-   const double I_0 = 4.5; // current value for source -> Htarget = 15.92 A/m
+   const double I_0 = 2.0; // current value for source -> Htarget = 15.92 A/m
 }
 #endif

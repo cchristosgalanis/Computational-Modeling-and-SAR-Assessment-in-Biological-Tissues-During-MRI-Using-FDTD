@@ -20,8 +20,8 @@ void Maxwell2D::source_rungs(int Nx_points, int Ny_points, std::vector<Config::R
     double dy = (Config::y_end - Config::y_start) / (Ny_points - 1);
 
     // center for domain
-    double x_center = (Nx_points * dx) / 2.0;
-    double y_center = (Ny_points * dy) / 2.0;
+    double x_center = Config::x_start + (Nx_points - 1) * dx / 2.0;
+    double y_center = Config::y_start + (Ny_points - 1) * dy / 2.0;
 
     // compute coordinates and phase
     for (int i=0; i<Config::rungs; i++){
@@ -216,7 +216,7 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
                 if (std::abs(d-Config::R_skin) <= dx/2.0){
                     sigma_ex[idx] = sigma_ey[idx] = Config::sigma_skin/2.0;
                     sigma_mx[idx] = sigma_my[idx] = 0.0;
-                    eps_r[idx] = Config::eps_r_skin/2.0;
+                    eps_r[idx] = (Config::eps_r_skin + 1.0)/2.0;
                 }
             }
         }
@@ -326,8 +326,8 @@ void Maxwell2D::FDTD_solver(int Nx_points, int Ny_points, const double *C_ezx1, 
 
         // electric field
         #pragma omp parallel for schedule(guided)
-        for (int i=1; i<Nx_points; i++){
-            for (int j=1; j<Ny_points; j++){
+        for (int i=1; i<Nx_points-1; i++){
+            for (int j=1; j<Ny_points-1; j++){
                 int idx = i * Ny_points + j;
 
                 ezx_next_p[idx] = C_ezx1[idx] * ezx_curr_p[idx] + C_ezx2[idx] * (hy_next_p[idx] - hy_next_p[idx-Ny_points]);
