@@ -204,7 +204,7 @@ void Maxwell2D::create_grid(int Nx_points, int Ny_points, double *sigma_ex, doub
                 if (std::abs(d-Config::R_muscle) <= dx/2.0){
                     sigma_ex[idx] = sigma_ey[idx] = (Config::sigma_muscle + Config::sigma_fat)/2.0;
                     sigma_mx[idx] = sigma_my[idx] = 0.0;
-                    eps_r[idx] = (Config::eps_r_muscle + Config::eps_r_fat) / 2.0;   
+                    eps_r[idx] = (Config::eps_r_muscle + Config::eps_r_fat) / 2.0;  // normalize dielectric value  
                 }
                 // Fat -> Skin boundary
                 if (std::abs(d-Config::R_fat) <= dx/2.0){
