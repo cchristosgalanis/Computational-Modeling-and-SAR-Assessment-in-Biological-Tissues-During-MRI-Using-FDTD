@@ -2,6 +2,8 @@
 #include<iostream>
 #include<cmath> 
 
+#include"Config.hpp"
+
 /* 
     creating 1D Maxwell equations with Gaussing pulse and zero velocity as initial conditions, and Dirichlet boundary conditions. 
 */
